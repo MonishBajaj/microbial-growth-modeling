@@ -19,7 +19,7 @@ sleep 1
 : > /tmp/thermoworks_sidecar.log
 : > /tmp/thermoworks_sidecar_tunnel.log
 
-"${PYTHON}" thermoworks_sidecar_app.py > /tmp/thermoworks_sidecar.log 2>&1 &
+"${PYTHON}" external/thermoworks_sidecar/thermoworks_sidecar_app.py > /tmp/thermoworks_sidecar.log 2>&1 &
 SIDECAR_PID=$!
 
 for _ in $(seq 1 40); do

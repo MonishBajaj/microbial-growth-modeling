@@ -186,7 +186,7 @@ void loop() {
 }
 ```
 
-The same file in the repo is `arduino/temperature_sensor/temperature_sensor.ino`.
+The same file in the repo is `external/arduino_sketches/temperature_sensor/temperature_sensor.ino`.
 
 What you should see in the Serial Monitor:
 
@@ -366,7 +366,7 @@ void loop() {
 }
 ```
 
-The same file in the repo is `arduino/temperature_push/temperature_push.ino`.
+The same file in the repo is `external/arduino_sketches/temperature_push/temperature_push.ino`.
 
 Upload it the same way as the other sketch. Serial Monitor at 9600 should show:
 

@@ -1,0 +1,65 @@
+{# Shared page shell: nav, flash messages, and the loading overlay. Other templates extend this. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Microbial growth modeling with live temperature sources — MEATER, ThermoWorks Signals, Arduino Push, Arduino USB, and Arduino Wi‑Fi.">
+    <title>{% block title %}Microbial Growth Analyzer{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <a class="navbar-brand" href="{{ url_for('dashboard') }}">
+            <span>Microbial Growth Analyzer</span>
+        </a>
+        <div class="navbar-actions">
+            {% if session.get('authenticated') %}
+                <span>{{ session.get('email', '') }}</span>
+                <a href="{{ url_for('dashboard') }}#jobs-panel" class="btn-nav">Your runs</a>
+                <a href="{{ url_for('logout') }}" class="btn-nav">Log out</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="page-container" style="padding-bottom:0;">
+                {% for category, message in messages %}
+                    <div class="flash-message flash-{{ category }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+    <div id="loading-overlay" class="loading-overlay">
+        <div class="spinner"></div>
+        <div class="loading-text">
+            <strong id="loading-title">Running analysis…</strong>
+            <span id="loading-detail">This may take a moment</span>
+        </div>
+    </div>
+
+    {% if session.get('authenticated') %}
+    {# Run watcher: no-data alerts for every source and ThermoWorks App Check renewal (frontend/static/run_watch.js). #}
+    <div id="run-alerts" class="run-alerts" aria-live="polite" hidden></div>
+    <script>
+        window.RUN_WATCH = {
+            jobsUrl: "{{ url_for('api_jobs') }}",
+            statusUrl: "{{ url_for('task_status_page', task_id='__ID__') }}",
+            appcheckStatusUrl: "{{ url_for('thermoworks_appcheck_status') }}",
+            appcheckBridgeUrl: "{{ url_for('thermoworks_appcheck_bridge') }}",
+            appcheckPageUrl: "{{ url_for('thermoworks_appcheck_page') }}",
+            appcheckSubmitPath: "{{ url_for('thermoworks_appcheck_submit') }}"
+        };
+    </script>
+    <script src="{{ url_for('static', filename='run_watch.js') }}" defer></script>
+    {% endif %}
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

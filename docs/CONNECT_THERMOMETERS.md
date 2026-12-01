@@ -50,7 +50,7 @@ You do not need the extension for MEATER or for any Arduino card.
 
 ### Install the extension
 
-Use Chrome. The folder to load is `chrome_extension/thermoworks_appcheck` in this project. Version in `manifest.json` is 1.2.0.
+Use Chrome. The folder to load is `external/chrome_extension/thermoworks_appcheck` in this project. Version in `manifest.json` is 1.3.0.
 
 1. Unzip or copy that folder somewhere stable. Chrome reads it from disk every time it starts. Deleting the folder breaks the extension.
 2. Turn off the ad blocker for `cloud.thermoworks.com` and for `*.googleapis.com`, or pause it. If the browser console shows `ERR_BLOCKED_BY_CLIENT`, reCAPTCHA never loads and the mint fails.

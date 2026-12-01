@@ -29,13 +29,13 @@ from flask import (
     Flask, render_template, request, redirect,
     url_for, session, flash, jsonify
 )
-from enhanced_meater_api import (
+from backend.sources.meater.enhanced_meater_api import (
     MEATER_NOT_LISTED_HELP,
     EnhancedMeaterAPI,
     extract_live_meater_reading,
 )
-from local_accounts import create_profile, reset_password, verify_login
-from job_store import (
+from backend.core.local_accounts import create_profile, reset_password, verify_login
+from backend.core.job_store import (
     clear_stop,
     create_job,
     get_job,
@@ -44,31 +44,31 @@ from job_store import (
     request_stop,
     stop_requested,
 )
-from run_control import CONTINUOUS
-from corrected_microbial_growth_model import CorrectedMicrobialGrowthModel
-from arduino_serial import collect_temperature_data, list_ports
-from arduino_wifi import (
+from backend.core.run_control import CONTINUOUS
+from backend.growth_model.corrected_microbial_growth_model import CorrectedMicrobialGrowthModel
+from backend.sources.arduino.arduino_serial import collect_temperature_data, list_ports
+from backend.sources.arduino.arduino_wifi import (
     WIFI_NAME,
     collect_wifi_temperature_data,
     discovered_boards,
     discovery_error,
     lookup_board,
 )
-from thermoworks_signals import (
+from backend.sources.thermoworks.thermoworks_signals import (
     SIDECAR_CHUNK_HOURS,
     collect_temperature_data as collect_signals_temperature_data,
     device_snapshot_for_api,
     list_devices as list_signals_devices,
     uses_sidecar as signals_uses_sidecar,
 )
-from thermoworks_appcheck import (
+from backend.sources.thermoworks.thermoworks_appcheck import (
     appcheck_status,
     bridge_status,
     complete_bridge,
     create_bridge,
     store_browser_token,
 )
-from arduino_push import (
+from backend.sources.arduino.arduino_push import (
     collect_temperature_data as collect_push_temperature_data,
     ingest_path,
     ingest_token,
@@ -78,12 +78,16 @@ from arduino_push import (
     status_snapshot as push_status_snapshot,
     token_ok as push_token_ok,
 )
-from pmp_catalog import DEFAULT_MODEL_ID, list_models_for_api, require_ready
+from backend.growth_model.pmp_catalog import DEFAULT_MODEL_ID, list_models_for_api, require_ready
 
 # ---------------------------------------------------------------------------
 # App setup
 # ---------------------------------------------------------------------------
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    template_folder='frontend/templates',
+    static_folder='frontend/static',  # still served at /static
+)
 app.secret_key = os.urandom(24)
 
 # Legacy name kept for existing runners; jobs are JobRecord instances (disk-backed).
@@ -293,9 +297,10 @@ def _note_if_stopped(info, task_id, temp_data):
 
 
 # ---------------------------------------------------------------------------
-# Background-task runner (modes 1–3)
+# Background-task runners: one thread per run (modes 1, 2, 3, 5)
 # ---------------------------------------------------------------------------
 
+# ---- MEATER runners (backend/sources/meater/) --------------------------------
 def _meater_auth_error(api):
     """Run-log message for a failed MEATER sign-in, with MEATER's reason when known."""
     reason = getattr(api, 'last_error', '') or 'check your credentials'
@@ -322,7 +327,7 @@ def _run_mode1(task_id, email, password, model_id=None):
         info['result'] = {'error': msg}
         return
 
-    info['logs'].append('✅ Authentication successful.')
+    info['logs'].append(f'✅ Signed in to MEATER Cloud as {email}. The MEATER phone app must be signed in to this same account.')
     info['logs'].append('🔍 Searching for MEATER devices...')
     info['status'] = 'searching_devices'
 
@@ -403,7 +408,7 @@ def _run_mode2_3(
         info['result'] = {'error': msg}
         return
 
-    info['logs'].append('✅ Authenticated. Searching for devices...')
+    info['logs'].append(f'✅ Signed in to MEATER Cloud as {email}. The MEATER phone app must be signed in to this same account. Searching for devices...')
     info['status'] = 'searching_devices'
 
     device_id = api.find_device(log=info['logs'].append, should_stop=_stop_check(task_id))
@@ -478,6 +483,7 @@ def _finish_analysis(
     }
 
 
+# ---- Runners for ThermoWorks and all Arduino sources -------------------------
 def _run_live_test(task_id, label, collect, model_id=None):
     """Mode 1 — quick connection test for USB or Wi-Fi."""
     info = _bind_job(task_id)
@@ -553,6 +559,7 @@ def _run_live_analysis(
 # Routes
 # ---------------------------------------------------------------------------
 
+# ---- Sign-in pages (backend/core/local_accounts.py) --------------------------
 @app.route('/')
 def index():
     if session.get('authenticated'):
@@ -648,6 +655,7 @@ def logout():
     return redirect(url_for('login'))
 
 
+# ---- Dashboard page (frontend/templates/dashboard.html) ----------------------
 @app.route('/dashboard')
 @login_required
 def dashboard():
@@ -656,6 +664,7 @@ def dashboard():
     return render_template('dashboard.html', jobs=jobs)
 
 
+# ---- Arduino USB + Wi-Fi device pickers (backend/sources/arduino/) -----------
 @app.route('/api/arduino/ports')
 @login_required
 def arduino_ports():
@@ -680,6 +689,7 @@ def arduino_wifi_lookup():
     return jsonify(payload)
 
 
+# ---- Growth model catalog for the dropdowns (backend/growth_model/) ----------
 @app.route('/api/models')
 @login_required
 def api_models():
@@ -700,6 +710,7 @@ def _public_app_base() -> str:
     return (public_base_url() or request.url_root.rstrip('/'))
 
 
+# ---- ThermoWorks App Check token + device list (backend/sources/thermoworks/) ----
 @app.route('/thermoworks/appcheck')
 @login_required
 def thermoworks_appcheck_page():
@@ -801,6 +812,7 @@ def signals_devices():
         return jsonify({'error': message, 'devices': []}), status
 
 
+# ---- Arduino Push: boards POST readings here (backend/sources/arduino/arduino_push.py) ----
 @app.route('/api/arduino/ingest', methods=['POST', 'OPTIONS'])
 def arduino_ingest():
     """Accept Celsius posts from an Arduino (no browser login).
@@ -838,6 +850,7 @@ def arduino_push_status():
     return jsonify(snap)
 
 
+# ---- Start a run: picks the source and the runner thread ---------------------
 @app.route('/analyze', methods=['POST'])
 @login_required
 def analyze():
@@ -1013,6 +1026,7 @@ def _job_owned_by_session(task) -> bool:
     return bool(owner) and owner == email
 
 
+# ---- Run status, stop, and Your runs (backend/core/job_store.py) -------------
 @app.route('/status/<task_id>')
 @login_required
 def task_status_page(task_id):
@@ -1117,7 +1131,7 @@ def api_jobs():
 
 # A collecting run counts as "not sending data" once nothing new has arrived for
 # STALL_INTERVALS sampling intervals, and never sooner than STALL_MIN_SECONDS so
-# one slow cloud reply is not reported. static/run_watch.js shows the alert.
+# one slow cloud reply is not reported. frontend/static/run_watch.js shows the alert.
 STALL_INTERVALS = 4
 STALL_MIN_SECONDS = 120
 SIGNALS_SOURCE = 'ThermoWorks Signals'

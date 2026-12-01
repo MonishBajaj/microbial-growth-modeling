@@ -8,7 +8,7 @@ The dashboard login, the MEATER cloud login, and the ThermoWorks cloud login are
 
 The dashboard form posts to `POST /analyze` with three choices: `model_id`, `source`, and `mode`.
 
-`app.py` checks that the model is Ready when the mode will actually simulate (modes 2, 3, and 4). It then starts a background thread for modes 1, 2, and 3, writes a job file under `job_store/`, and sends you to `/status/<task_id>`. That page polls `GET /api/status/<task_id>` until the job is `done` or `error`, then shows `templates/results.html`.
+`app.py` checks that the model is Ready when the mode will actually simulate (modes 2, 3, and 4). It then starts a background thread for modes 1, 2, and 3, writes a job file under `job_store/`, and sends you to `/status/<task_id>`. That page polls `GET /api/status/<task_id>` until the job is `done` or `error`, then shows `frontend/templates/results.html`.
 
 Mode 4 does not start a thread. It builds a sine-wave temperature series in the request and renders the plot immediately.
 
@@ -111,7 +111,7 @@ Path A, browser (the one to use on Render):
 4. `thermoworks_appcheck.py` stores the token in memory and in `/tmp/microbial-thermoworks-appcheck-state.json` (override with `THERMOWORKS_APPCHECK_STATE`) so every gunicorn worker can see it. A bridge id lives about 15 minutes.
 5. `thermoworks_signals.py` passes the token into `thermoworks-cloud`, which talks to ThermoWorks Cloud.
 
-The Chrome helper is `chrome_extension/thermoworks_appcheck`. Load that folder unpacked. `dashboard_bridge.js` runs on the dashboard origin and forwards a page message to `background.js`. The service worker reuses the same tab, opens the ThermoWorks login, mints in the page, and POSTs the token to `submitUrl`. Ad blockers that stop `cloud.thermoworks.com` or `*.googleapis.com` prevent the mint. Tokens are reused for about an hour.
+The Chrome helper is `external/chrome_extension/thermoworks_appcheck`. Load that folder unpacked. `dashboard_bridge.js` runs on the dashboard origin and forwards a page message to `background.js`. The service worker reuses the same tab, opens the ThermoWorks login, mints in the page, and POSTs the token to `submitUrl`. Ad blockers that stop `cloud.thermoworks.com` or `*.googleapis.com` prevent the mint. Tokens are reused for about an hour.
 
 Path B, lab PC sidecar (optional):
 
@@ -127,7 +127,7 @@ A Signals sample is kept only when the channel looks connected and the reading i
 
 ### Arduino USB
 
-The board and the computer running Flask share a USB cable. The sketch `arduino/temperature_sensor/temperature_sensor.ino` prints one Celsius value per line at 9600 baud. A comma-separated line uses the first field. Values outside -40 C to 125 C are ignored.
+The board and the computer running Flask share a USB cable. The sketch `external/arduino_sketches/temperature_sensor/temperature_sensor.ino` prints one Celsius value per line at 9600 baud. A comma-separated line uses the first field. Values outside -40 C to 125 C are ignored.
 
 The dashboard calls `GET /api/arduino/ports`. `arduino_serial.list_ports` returns USB serial devices (anything with a USB vendor id, or a name containing `ttyACM`, `ttyUSB`, `usbmodem`, `usbserial`, or `wchusbserial`). You submit `source=arduino_usb` and `port`.
 
@@ -145,7 +145,7 @@ The dashboard computer and the board have to be on a network where that browse a
 
 Use this when the board and the Flask process are not on the same LAN. The board opens the connection. The server never dials the board.
 
-Sketch: `arduino/temperature_push/temperature_push.ino`, aimed at an Arduino UNO R4 WiFi.
+Sketch: `external/arduino_sketches/temperature_push/temperature_push.ino`, aimed at an Arduino UNO R4 WiFi.
 
 Every `POST_EVERY_MS` (3 seconds in the sketch) it sends:
 
@@ -245,7 +245,7 @@ A production process is expected to be gunicorn in front of the same `app` objec
 
 `microbial-growth-python.md` is an early description. It names `growth_analyzer.py` and an `examples/` directory that are not in this folder. Use this guide for the current layout.
 
-`DESIGN.md` is an IBM Carbon design-token dump. `static/style.css` is what the pages actually load. Nothing in `app.py` reads `DESIGN.md`.
+`DESIGN.md` is an IBM Carbon design-token dump. `frontend/static/style.css` is what the pages actually load. Nothing in `app.py` reads `DESIGN.md`.
 
 PNG files named `microbial_growth_results*.png` in the project root are saved plots from earlier runs. The web app generates a new image per job and does not read those files.
 
@@ -259,4 +259,4 @@ No temperature readings: the probe was stale, the sketch is not printing numbers
 
 Model unavailable: the food you picked is still pending. Switch to a Ready row.
 
-App Check or Chrome errors on Signals: the browser token never arrived, an ad blocker stopped reCAPTCHA, or the sidecar URL is stale after a tunnel restart. `THERMOWORKS_SIDECAR.md` and `chrome_extension/thermoworks_appcheck/README.md` cover that setup.
+App Check or Chrome errors on Signals: the browser token never arrived, an ad blocker stopped reCAPTCHA, or the sidecar URL is stale after a tunnel restart. `THERMOWORKS_SIDECAR.md` and `external/chrome_extension/thermoworks_appcheck/README.md` cover that setup.
